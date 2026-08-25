@@ -162,6 +162,11 @@ public class MouseInteraction {
             return;
         }
 
+        // 如果没有 pickingController，跳过拾取逻辑
+        if (pickingController == null) {
+            return;
+        }
+
         PickResult pickResult = me.getPickResult();
         Node hitNode = pickResult.getIntersectedNode();
 
