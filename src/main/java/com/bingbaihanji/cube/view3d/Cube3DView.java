@@ -68,10 +68,12 @@ public class Cube3DView {
         cameraSystem.getCamera().setTranslateZ(-8);
         cameraSystem.getCamera().setFieldOfView(30);
 
-        Group cameraRoot = cameraSystem.getCameraRootTransform();
-        cameraRoot.getChildren().add(worldRoot);
+        // Scene graph: sceneRoot contains both camera hierarchy and world
+        // Camera hierarchy orbits around the world (arcball rotation)
+        Group sceneRoot = new Group();
+        sceneRoot.getChildren().addAll(cameraSystem.getCameraRootTransform(), worldRoot);
 
-        subScene = new SubScene(cameraRoot, 600, 500, true, SceneAntialiasing.BALANCED);
+        subScene = new SubScene(sceneRoot, 600, 500, true, SceneAntialiasing.BALANCED);
         subScene.setCamera(cameraSystem.getCamera());
         subScene.setFill(Color.web("#2a2a2a"));
 
