@@ -1,0 +1,148 @@
+/* ===== MagicCubeView 暖黄色主题 ===== */
+
+.root {
+    -root-bg: #f1e9cf;
+    -panel-bg: #fbf6e6;
+    -accent: #a06a2c;
+    -accent-hover: #c4843a;
+    -text: #3a2a1a;
+    -text-light: #8a7a6a;
+    -menu-bg: #e8d8b8;
+    -menu-hover: #d4c4a4;
+    -btn-bg: #d4c4a4;
+    -btn-border: #a06a2c;
+    -fx-background-color: -root-bg;
+}
+
+.menu-bar {
+    -fx-background-color: -menu-bg;
+}
+
+.menu-bar .menu-button {
+    -fx-text-fill: -text;
+}
+
+.menu-bar .menu-item {
+    -fx-text-fill: -text;
+}
+
+.menu-bar .menu-item:focused {
+    -fx-background-color: -accent;
+    -fx-text-fill: white;
+}
+
+.menu-bar .menu-item:focused .label {
+    -fx-text-fill: white;
+}
+
+.context-menu {
+    -fx-background-color: -panel-bg;
+    -fx-border-color: -btn-border;
+    -fx-border-width: 1;
+}
+
+.split-pane {
+    -fx-background-color: -root-bg;
+    -fx-padding: 4;
+}
+
+.split-pane-divider {
+    -fx-background-color: -btn-border;
+    -fx-padding: 2;
+}
+
+.split-pane-divider:hover {
+    -fx-background-color: -accent-hover;
+}
+
+.button {
+    -fx-background-color: -btn-bg;
+    -fx-border-color: -btn-border;
+    -fx-border-width: 1;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+    -fx-text-fill: -text;
+    -fx-cursor: hand;
+    -fx-padding: 6 14;
+}
+
+.button:hover {
+    -fx-background-color: -accent-hover;
+    -fx-text-fill: white;
+}
+
+.button:pressed {
+    -fx-background-color: -accent;
+}
+
+.toggle-button {
+    -fx-background-color: -btn-bg;
+    -fx-border-color: -btn-border;
+    -fx-border-width: 1;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+    -fx-text-fill: -text;
+    -fx-cursor: hand;
+    -fx-padding: 6 14;
+}
+
+.toggle-button:selected {
+    -fx-background-color: -accent;
+    -fx-text-fill: white;
+}
+
+.label {
+    -fx-text-fill: -text;
+}
+
+.viewport-3d {
+    -fx-background-color: linear-gradient(to bottom, #2a2a2a, #1a1a1a);
+    -fx-background-radius: 4;
+}
+
+.viewport-2d {
+    -fx-background-color: -panel-bg;
+    -fx-background-radius: 4;
+    -fx-border-color: -btn-border;
+    -fx-border-width: 1;
+    -fx-border-radius: 4;
+}
+
+.status-bar {
+    -fx-background-color: -menu-bg;
+    -fx-padding: 4 10;
+    -fx-border-color: -btn-border;
+    -fx-border-width: 1 0 0 0;
+}
+
+.status-bar .label {
+    -fx-text-fill: -text-light;
+    -fx-font-size: 11px;
+}
+
+.tool-bar {
+    -fx-background-color: -menu-bg;
+    -fx-padding: 4;
+}
+
+.tooltip {
+    -fx-background-color: -panel-bg;
+    -fx-text-fill: -text;
+    -fx-border-color: -btn-border;
+    -fx-border-width: 1;
+    -fx-font-size: 12px;
+}
+
+.scroll-bar {
+    -fx-background-color: transparent;
+}
+
+.scroll-bar .thumb {
+    -fx-background-color: -btn-bg;
+    -fx-background-radius: 4;
+}
+
+.scroll-bar .increment-button,
+.scroll-bar .decrement-button {
+    -fx-background-color: transparent;
+}
