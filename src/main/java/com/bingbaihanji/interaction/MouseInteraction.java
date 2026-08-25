@@ -121,7 +121,9 @@ public class MouseInteraction {
                 width, height, mouseOldX, mouseOldY, mousePosX, mousePosY, factor
         );
 
-        viewingAxes.updateAxes(cameraSystem.getRotationStrategy().getRotationAffine());
+        if (viewingAxes != null) {
+            viewingAxes.updateAxes(cameraSystem.getRotationStrategy().getRotationAffine());
+        }
 
         if (onRotationUpdated != null) {
             onRotationUpdated.run();
