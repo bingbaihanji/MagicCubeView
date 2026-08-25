@@ -63,7 +63,8 @@ public class Cube3DView {
         point.setTranslateZ(-10);
         worldRoot.getChildren().addAll(ambient, point);
 
-        cameraSystem.getCameraRootTransform().setRotate(-24, -35, 0);
+        // Set initial viewing angle via rotation strategy (not setRotate, which uses rx/ry/rz that are replaced by rotationAffine)
+        cameraSystem.getRotationStrategy().reset(-24, -35);
         cameraSystem.getCamera().setTranslateZ(-8);
         cameraSystem.getCamera().setFieldOfView(30);
 
