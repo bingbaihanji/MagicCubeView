@@ -167,4 +167,5 @@ public class Cube3DView {
     public MiniAxes getMiniAxes() { return miniAxes; }
     public boolean isAnimating() { return animating; }
     public Map<Cubie, Cubie3D> getCubieMap() { return cubieMap; }
+    public FaceDragHandler getFaceDragHandler() { return faceDragHandler; }
 }
