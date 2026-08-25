@@ -3,8 +3,8 @@ package com.bingbaihanji.cube.model;
 import javafx.scene.paint.Color;
 
 public enum Face {
-    U(1, -1, "#f7d000", "U"),
-    D(1,  1, "#f5f5f5", "D"),
+    U(1,  1, "#f7d000", "U"),
+    D(1, -1, "#f5f5f5", "D"),
     F(2,  1, "#1e6fd6", "F"),
     B(2, -1, "#1faa4a", "B"),
     R(0,  1, "#d92121", "R"),
