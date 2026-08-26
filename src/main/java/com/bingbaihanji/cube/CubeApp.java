@@ -5,6 +5,8 @@ import javafx.scene.Scene;
 import javafx.scene.layout.BorderPane;
 import javafx.stage.Stage;
 
+import java.util.Objects;
+
 public class CubeApp extends Application {
 
     @Override
@@ -13,8 +15,7 @@ public class CubeApp extends Application {
         BorderPane root = controller.buildUI();
 
         Scene scene = new Scene(root, 1200, 800);
-        scene.getStylesheets().add(
-            getClass().getResource("/css/theme.css").toExternalForm());
+        scene.getStylesheets().add(Objects.requireNonNull(getClass().getResource("/css/theme.css")).toExternalForm());
 
         controller.attachKeyboardShortcuts(scene);
 

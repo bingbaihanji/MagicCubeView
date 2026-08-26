@@ -6,22 +6,21 @@ import com.bingbaihanji.cube.model.CubeModel;
 import com.bingbaihanji.cube.model.Cubie;
 import com.bingbaihanji.cube.model.Face;
 import com.bingbaihanji.cube.model.Move;
-import com.bingbaihanji.interaction.MouseInteraction;
-import com.bingbaihanji.quaternion.Quaternion;
-import com.bingbaihanji.quaternion.QuaternionArcBallUtils;
 import com.bingbaihanji.rotation.QuaternionRotation;
 import com.bingbaihanji.view.MiniAxes;
-import javafx.scene.*;
-import javafx.scene.paint.Color;
-import javafx.scene.transform.Affine;
-import javafx.scene.transform.Rotate;
-import javafx.animation.Timeline;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
-import javafx.util.Duration;
+import javafx.animation.Timeline;
 import javafx.geometry.Point3D;
-import javafx.scene.input.MouseButton;
+import javafx.scene.AmbientLight;
+import javafx.scene.Group;
+import javafx.scene.PointLight;
+import javafx.scene.SceneAntialiasing;
+import javafx.scene.SubScene;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.paint.Color;
+import javafx.scene.transform.Rotate;
+import javafx.util.Duration;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -29,26 +28,32 @@ import java.util.List;
 import java.util.Map;
 
 public class Cube3DView {
-    private static final double CUBIE_SIZE = 1.0;
 
     private final CubeModel model;
+
     private final CameraSystem cameraSystem;
+
     private final MiniAxes miniAxes;
 
+    // World rotation is handled by the same quaternion-based ArcBall strategy used by the rest of the app.
+    private final QuaternionRotation worldRotationStrategy = new QuaternionRotation();
+
     private SubScene subScene;
+
     private Group sceneRoot;
+
     private Group worldRoot;
+
     private Group cubeGroup;
+
     private Group rotateGroup;
+
     private Map<Cubie, Cubie3D> cubieMap = new HashMap<>();
+
     private boolean animating = false;
 
     private FaceDragHandler faceDragHandler;
 
-    // ArcBall rotation state - applied directly to worldRoot
-    private final Affine cubeRotationAffine = new Affine();
-    private final QuaternionArcBallUtils arcBallUtils = new QuaternionArcBallUtils(1, 1);
-    private Quaternion lastRotationQuaternion = Quaternion.identity();
     private double mousePosX, mousePosY;
 
     public Cube3DView(CubeModel model) {
@@ -64,8 +69,8 @@ public class Cube3DView {
         rotateGroup = new Group();
         worldRoot.getChildren().addAll(cubeGroup, rotateGroup);
 
-        // Apply ArcBall rotation affine to worldRoot
-        worldRoot.getTransforms().add(cubeRotationAffine);
+        // Apply quaternion ArcBall rotation to worldRoot
+        worldRoot.getTransforms().add(worldRotationStrategy.getRotationAffine());
 
         buildCubies();
 
@@ -89,10 +94,12 @@ public class Cube3DView {
         subScene.setCamera(cameraSystem.getCamera());
         subScene.setFill(Color.web("#2a2a2a"));
 
+        // Attach face-drag filters first so Ctrl+drag is reserved for layer turns.
+        faceDragHandler = new FaceDragHandler(this, model);
+        faceDragHandler.attachToSubScene(subScene);
+
         // Attach mouse handlers for ArcBall rotation on worldRoot
         attachMouseHandlers();
-
-        faceDragHandler = new FaceDragHandler(this, model);
     }
 
     /**
@@ -105,45 +112,42 @@ public class Cube3DView {
         subScene.setOnScroll(e -> {
             // Scroll to zoom
             cameraSystem.getCamera().setTranslateZ(
-                cameraSystem.getCamera().getTranslateZ() + e.getDeltaY() * 0.01);
+                    cameraSystem.getCamera().getTranslateZ() + e.getDeltaY() * 0.01);
             e.consume();
         });
     }
 
     private void handleMousePressed(MouseEvent e) {
-        mousePosX = e.getScreenX();
-        mousePosY = e.getScreenY();
-        // Save current rotation state
-        lastRotationQuaternion = QuaternionArcBallUtils.getRotationFromAffine(cubeRotationAffine);
+        if (e.isControlDown()) {
+            return;
+        }
+        mousePosX = e.getX();
+        mousePosY = e.getY();
+        worldRotationStrategy.updateFromAffine();
     }
 
     private void handleMouseDragged(MouseEvent e) {
-        if (e.getButton() != MouseButton.PRIMARY) return;
-        if (e.isControlDown()) return; // Ctrl+drag is for FaceDragHandler
+        if (e.isControlDown()) {
+            return; // Ctrl+drag is for FaceDragHandler
+        }
+        if (!e.isPrimaryButtonDown()) {
+            return;
+        }
 
-        double currX = e.getScreenX();
-        double currY = e.getScreenY();
+        double currX = e.getX();
+        double currY = e.getY();
 
         int width = (int) subScene.getWidth();
         int height = (int) subScene.getHeight();
 
-        // Compute incremental ArcBall rotation using your QuaternionArcBallUtils
-        Quaternion deltaQuat = arcBallUtils.getArcBallRotationQuaternion(
-            width, height, mousePosX, mousePosY, currX, currY);
-
-        // Accumulate rotation: new = delta * last
-        Quaternion newRot = Quaternion.multiply(deltaQuat, lastRotationQuaternion);
-        newRot.normalize();
-
-        // Apply to affine
-        QuaternionArcBallUtils.setRotationToAffine(cubeRotationAffine, newRot);
+        worldRotationStrategy.applyDragRotation(
+                width, height, currX, currY, mousePosX, mousePosY, 1.0);
 
         // Update mini axes
-        miniAxes.updateFromAffine(cubeRotationAffine);
+        miniAxes.updateFromAffine(worldRotationStrategy.getRotationAffine());
 
         mousePosX = currX;
         mousePosY = currY;
-        lastRotationQuaternion = newRot;
     }
 
     public void buildCubies() {
@@ -162,18 +166,29 @@ public class Cube3DView {
         }
     }
 
+    /** Rebuild the scene nodes after CubeModel creates a new cubie collection. */
+    public void rebuildFromModel() {
+        buildCubies();
+    }
+
     public void animateMove(Move move, Runnable onFinished) {
-        if (animating) return;
+        if (animating) {
+            return;
+        }
         animating = true;
 
         Face face = move.face;
         double angleDeg = move.ccw ? 90.0 : -90.0;
-        if (move.count == 2) angleDeg *= 2;
+        if (move.count == 2) {
+            angleDeg *= 2;
+        }
 
         List<Cubie3D> affected = new ArrayList<>();
         for (Cubie cubie : model.getCubiesOnFace(face)) {
             Cubie3D cubie3D = cubieMap.get(cubie);
-            if (cubie3D != null) affected.add(cubie3D);
+            if (cubie3D != null) {
+                affected.add(cubie3D);
+            }
         }
 
         for (Cubie3D c : affected) {
@@ -181,11 +196,8 @@ public class Cube3DView {
             rotateGroup.getChildren().add(c);
         }
 
-        double[] jn = face.javafxNormal();
-        double pivotDist = CUBIE_SIZE;
-        rotateGroup.setTranslateX(jn[0] * pivotDist);
-        rotateGroup.setTranslateY(jn[1] * pivotDist);
-        rotateGroup.setTranslateZ(jn[2] * pivotDist);
+        // Cubies retain their world coordinates inside this group. Rotating around
+        // the group's origin therefore already uses the cube center as the pivot.
 
         Rotate rotate = new Rotate(0, Point3D.ZERO);
         switch (face.axis) {
@@ -197,16 +209,13 @@ public class Cube3DView {
 
         Timeline timeline = new Timeline();
         KeyValue kv = new KeyValue(rotate.angleProperty(), angleDeg,
-            javafx.animation.Interpolator.EASE_BOTH);
+                javafx.animation.Interpolator.EASE_BOTH);
         KeyFrame kf = new KeyFrame(Duration.millis(400), kv);
         timeline.getKeyFrames().add(kf);
 
         timeline.setOnFinished(e -> {
             rotateGroup.getChildren().clear();
             rotateGroup.getTransforms().clear();
-            rotateGroup.setTranslateX(0);
-            rotateGroup.setTranslateY(0);
-            rotateGroup.setTranslateZ(0);
 
             for (Cubie3D c : affected) {
                 cubeGroup.getChildren().add(c);
@@ -216,7 +225,9 @@ public class Cube3DView {
             refreshFromModel();
 
             animating = false;
-            if (onFinished != null) onFinished.run();
+            if (onFinished != null) {
+                onFinished.run();
+            }
         });
 
         timeline.play();
@@ -224,14 +235,20 @@ public class Cube3DView {
 
     public void setViewPreset(ViewPreset preset) {
         cameraSystem.setPresetView(preset);
-        miniAxes.updateFromAffine(cubeRotationAffine);
+        miniAxes.updateFromAffine(worldRotationStrategy.getRotationAffine());
     }
 
-    public SubScene getSubScene() { return subScene; }
-    public CameraSystem getCameraSystem() { return cameraSystem; }
-    public MiniAxes getMiniAxes() { return miniAxes; }
-    public boolean isAnimating() { return animating; }
-    public Map<Cubie, Cubie3D> getCubieMap() { return cubieMap; }
-    public Group getCubeGroup() { return cubeGroup; }
-    public FaceDragHandler getFaceDragHandler() { return faceDragHandler; }
+    public SubScene getSubScene() {return subScene;}
+
+    public CameraSystem getCameraSystem() {return cameraSystem;}
+
+    public MiniAxes getMiniAxes() {return miniAxes;}
+
+    public boolean isAnimating() {return animating;}
+
+    public Map<Cubie, Cubie3D> getCubieMap() {return cubieMap;}
+
+    public Group getCubeGroup() {return cubeGroup;}
+
+    public FaceDragHandler getFaceDragHandler() {return faceDragHandler;}
 }

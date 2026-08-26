@@ -1,8 +1,11 @@
 package com.bingbaihanji.cube.model;
 
 public class Move {
+
     public final Face face;
+
     public final boolean ccw;
+
     public final int count;
 
     public Move(Face face, boolean ccw, int count) {
@@ -16,14 +19,20 @@ public class Move {
     }
 
     public Move reverse() {
-        if (count == 2) return new Move(face, ccw, 2);
+        if (count == 2) {
+            return new Move(face, ccw, 2);
+        }
         return new Move(face, !ccw, count);
     }
 
     public String toNotation() {
         String base = face.notation;
-        if (count == 2) return base + "2";
-        if (ccw) return base + "'";
+        if (count == 2) {
+            return base + "2";
+        }
+        if (ccw) {
+            return base + "'";
+        }
         return base;
     }
 

@@ -3,20 +3,24 @@ package com.bingbaihanji.cube.model;
 import javafx.scene.paint.Color;
 
 public enum Face {
-    U(1,  1, "#f7d000", "U"),
-    D(1, -1, "#f5f5f5", "D"),
-    F(2,  1, "#1e6fd6", "F"),
-    B(2, -1, "#1faa4a", "B"),
-    R(0,  1, "#d92121", "R"),
-    L(0, -1, "#ff7a1a", "L");
+    U(1, 1, "#F5F5F5", "U"),   // 国际标准: 上面白色
+    D(1, -1, "#F7D000", "D"),   // 国际标准: 下面黄色
+    F(2, 1, "#1FAA4A", "F"),   // 国际标准: 前面绿色
+    B(2, -1, "#1E6FD6", "B"),   // 国际标准: 后面蓝色
+    R(0, 1, "#D92121", "R"),   // 右面红色
+    L(0, -1, "#FF7A1A", "L");  // 左面橙色
+
+    public static final Color CORE_COLOR = Color.web("#2A2A2A");
 
     public final int axis;
-    public final int value;
-    public final String colorHex;
-    public final String notation;
-    public final Color color;
 
-    public static final Color CORE_COLOR = Color.web("#2a2a2a");
+    public final int value;
+
+    public final String colorHex;
+
+    public final String notation;
+
+    public final Color color;
 
     Face(int axis, int value, String colorHex, String notation) {
         this.axis = axis;

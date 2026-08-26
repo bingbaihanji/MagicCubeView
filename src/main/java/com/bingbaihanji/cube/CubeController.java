@@ -1,5 +1,6 @@
 package com.bingbaihanji.cube;
 
+import com.bingbaihanji.camera.ViewPreset;
 import com.bingbaihanji.cube.engine.MoveEngine;
 import com.bingbaihanji.cube.model.CubeModel;
 import com.bingbaihanji.cube.model.Face;
@@ -7,12 +8,25 @@ import com.bingbaihanji.cube.model.Move;
 import com.bingbaihanji.cube.view2d.ConcentricCirclesView;
 import com.bingbaihanji.cube.view2d.CrossNetView;
 import com.bingbaihanji.cube.view3d.Cube3DView;
-import com.bingbaihanji.camera.ViewPreset;
 import javafx.scene.Scene;
-import javafx.scene.control.*;
+import javafx.scene.control.Label;
+import javafx.scene.control.Menu;
+import javafx.scene.control.MenuBar;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.RadioMenuItem;
+import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.SplitPane;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
+import javafx.scene.control.ToolBar;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
-import javafx.scene.layout.*;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 
@@ -23,16 +37,25 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
 public class CubeController {
+
     private final Stage stage;
+
     private final CubeModel model;
+
     private final Cube3DView cube3DView;
+
     private final CrossNetView crossNetView;
+
     private final ConcentricCirclesView circlesView;
+
     private final MoveEngine engine;
 
     private StackPane view2DContainer;
+
     private boolean showCrossNet = true;
+
     private Label statusLeft;
+
     private Label statusRight;
 
     public CubeController(Stage stage) {
@@ -48,8 +71,9 @@ public class CubeController {
     private void init() {
         engine.setOnViewRefreshNeeded(() -> {
             crossNetView.draw();
-            circlesView.draw();
         });
+        engine.setOnMoveStarted(circlesView::animateMove);
+        engine.setOnMoveCompleted(circlesView::finalizeAnimation);
 
         crossNetView.setOnFaceClicked(face -> engine.executeMove(new Move(face, false)));
         circlesView.setOnFaceClicked(face -> engine.executeMove(new Move(face, false)));
@@ -166,17 +190,26 @@ public class CubeController {
 
     public void attachKeyboardShortcuts(Scene scene) {
         scene.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
-            if (cube3DView.isAnimating()) return;
+            if (cube3DView.isAnimating()) {
+                return;
+            }
 
             Face face = null;
             boolean shift = e.isShiftDown();
 
-            if (e.getCode() == KeyCode.U) face = Face.U;
-            else if (e.getCode() == KeyCode.D) face = Face.D;
-            else if (e.getCode() == KeyCode.F) face = Face.F;
-            else if (e.getCode() == KeyCode.B) face = Face.B;
-            else if (e.getCode() == KeyCode.R) face = Face.R;
-            else if (e.getCode() == KeyCode.L) face = Face.L;
+            if (e.getCode() == KeyCode.U) {
+                face = Face.U;
+            } else if (e.getCode() == KeyCode.D) {
+                face = Face.D;
+            } else if (e.getCode() == KeyCode.F) {
+                face = Face.F;
+            } else if (e.getCode() == KeyCode.B) {
+                face = Face.B;
+            } else if (e.getCode() == KeyCode.R) {
+                face = Face.R;
+            } else if (e.getCode() == KeyCode.L) {
+                face = Face.L;
+            }
 
             if (face != null) {
                 engine.executeMove(new Move(face, shift));
@@ -202,7 +235,7 @@ public class CubeController {
         FileChooser fc = new FileChooser();
         fc.setTitle("导出操作步骤");
         fc.setInitialFileName("rubik_moves_" +
-            LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")) + ".txt");
+                LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")) + ".txt");
         fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("文本文件", "*.txt"));
         File file = fc.showSaveDialog(stage);
         if (file != null) {
@@ -224,15 +257,15 @@ public class CubeController {
         FileChooser fc = new FileChooser();
         fc.setTitle("保存截图");
         fc.setInitialFileName("rubik_" +
-            LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")) + ".png");
+                LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")) + ".png");
         fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("PNG 图片", "*.png"));
         File file = fc.showSaveDialog(stage);
         if (file != null) {
             javafx.scene.image.WritableImage img = stage.getScene().snapshot(null);
             try {
                 javax.imageio.ImageIO.write(
-                    javafx.embed.swing.SwingFXUtils.fromFXImage(img, null),
-                    "png", file);
+                        javafx.embed.swing.SwingFXUtils.fromFXImage(img, null),
+                        "png", file);
                 statusLeft.setText("截图已保存: " + file.getName());
             } catch (IOException ex) {
                 statusLeft.setText("截图失败: " + ex.getMessage());

@@ -6,8 +6,8 @@ import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
-import javafx.scene.paint.Color;
 import javafx.scene.layout.Pane;
+import javafx.scene.paint.Color;
 
 import java.util.function.Consumer;
 
@@ -18,14 +18,21 @@ import java.util.function.Consumer;
  *        [D]
  */
 public class CrossNetView extends Pane {
+
     private static final double CELL = 38;
+
     private static final double GAP = 2;
+
     private static final double CORNER_R = 3;
+
     private static final double FACE_W = 3 * CELL + 2 * GAP;
+
     private static final double FACE_GAP = 6;
 
     private final CubeModel model;
+
     private final Canvas canvas;
+
     private Consumer<Face> onFaceClicked;
 
     public CrossNetView(CubeModel model) {
@@ -47,7 +54,9 @@ public class CrossNetView extends Pane {
     public void draw() {
         double w = canvas.getWidth();
         double h = canvas.getHeight();
-        if (w <= 0 || h <= 0) return;
+        if (w <= 0 || h <= 0) {
+            return;
+        }
 
         GraphicsContext gc = canvas.getGraphicsContext2D();
         gc.clearRect(0, 0, w, h);
@@ -117,7 +126,9 @@ public class CrossNetView extends Pane {
     }
 
     private void handleClick(MouseEvent e) {
-        if (e.getButton() != MouseButton.PRIMARY || onFaceClicked == null) return;
+        if (e.getButton() != MouseButton.PRIMARY || onFaceClicked == null) {
+            return;
+        }
 
         double mx = e.getX();
         double my = e.getY();

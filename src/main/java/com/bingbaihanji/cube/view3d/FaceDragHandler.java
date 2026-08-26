@@ -21,12 +21,16 @@ import java.util.function.Consumer;
 public class FaceDragHandler {
 
     private final Cube3DView cube3DView;
+
     private final CubeModel model;
+
     private Consumer<Move> onMoveTriggered;
 
     // Drag state — only active when Ctrl is held
     private boolean dragging = false;
+
     private Face hitFace = null;
+
     private Point2D pressScreen = null;
 
     public FaceDragHandler(Cube3DView cube3DView, CubeModel model) {
@@ -55,13 +59,19 @@ public class FaceDragHandler {
         }
 
         Node hit = pickCubieFace(e);
-        if (hit == null) return;
+        if (hit == null) {
+            return;
+        }
 
         Cubie3D cubie3D = findParentCubie3D(hit);
-        if (cubie3D == null) return;
+        if (cubie3D == null) {
+            return;
+        }
 
         hitFace = (Face) hit.getUserData();
-        if (hitFace == null) return;
+        if (hitFace == null) {
+            return;
+        }
 
         dragging = true;
         pressScreen = new Point2D(e.getScreenX(), e.getScreenY());
@@ -69,7 +79,9 @@ public class FaceDragHandler {
     }
 
     private void handleDrag(MouseEvent e) {
-        if (!dragging) return; // Not our drag — pass through
+        if (!dragging) {
+            return; // Not our drag — pass through
+        }
 
         Point2D current = new Point2D(e.getScreenX(), e.getScreenY());
         Point2D delta = current.subtract(pressScreen);
@@ -87,7 +99,9 @@ public class FaceDragHandler {
     }
 
     private void handleRelease(MouseEvent e) {
-        if (!dragging) return; // Not our drag — pass through
+        if (!dragging) {
+            return; // Not our drag — pass through
+        }
         dragging = false;
         hitFace = null;
         pressScreen = null;
@@ -96,19 +110,27 @@ public class FaceDragHandler {
 
     private Node pickCubieFace(MouseEvent e) {
         javafx.scene.input.PickResult pr = e.getPickResult();
-        if (pr == null) return null;
+        if (pr == null) {
+            return null;
+        }
         Node node = pr.getIntersectedNode();
-        if (!(node instanceof Box)) return null;
+        if (!(node instanceof Box)) {
+            return null;
+        }
 
         // Verify parent is a Cubie3D
-        if (!(node.getParent() instanceof Cubie3D)) return null;
+        if (!(node.getParent() instanceof Cubie3D)) {
+            return null;
+        }
 
         return node;
     }
 
     private Cubie3D findParentCubie3D(Node node) {
         javafx.scene.Parent parent = node.getParent();
-        if (parent instanceof Cubie3D cubie3D) return cubie3D;
+        if (parent instanceof Cubie3D cubie3D) {
+            return cubie3D;
+        }
         return null;
     }
 
@@ -126,12 +148,18 @@ public class FaceDragHandler {
         Point3D tan1Model = axisToVector(axis1);
 
         Transform localToScene = cube3DView.getCubeGroup().getLocalToSceneTransform();
-        Point3D tan0Scene = localToScene.transform(tan0Model);
-        Point3D tan1Scene = localToScene.transform(tan1Model);
+        // A tangent is a direction, so do not apply the transform translation.
+        Point3D tan0Scene = localToScene.deltaTransform(tan0Model);
+        Point3D tan1Scene = localToScene.deltaTransform(tan1Model);
 
         // Project to 2D (ignore Z)
-        Point2D tan0Screen = new Point2D(tan0Scene.getX(), tan0Scene.getY()).normalize();
-        Point2D tan1Screen = new Point2D(tan1Scene.getX(), tan1Scene.getY()).normalize();
+        Point2D tan0Projected = new Point2D(tan0Scene.getX(), tan0Scene.getY());
+        Point2D tan1Projected = new Point2D(tan1Scene.getX(), tan1Scene.getY());
+        if (tan0Projected.magnitude() < 1e-6 || tan1Projected.magnitude() < 1e-6) {
+            return null;
+        }
+        Point2D tan0Screen = tan0Projected.normalize();
+        Point2D tan1Screen = tan1Projected.normalize();
 
         // Compare drag direction with projected axes
         double dot0 = delta.getX() * tan0Screen.getX() + delta.getY() * tan0Screen.getY();
@@ -175,5 +203,5 @@ public class FaceDragHandler {
         }
     }
 
-    public boolean isDragging() { return dragging; }
+    public boolean isDragging() {return dragging;}
 }

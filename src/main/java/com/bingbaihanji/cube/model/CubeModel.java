@@ -2,32 +2,53 @@ package com.bingbaihanji.cube.model;
 
 import com.bingbaihanji.matrix.Matrix3;
 import com.bingbaihanji.matrix.Vector3;
+
 import java.util.ArrayList;
 import java.util.List;
 
 public class CubeModel {
+
     private static final double DEG_90 = Math.PI / 2.0;
 
-    private final List<Cubie> cubies = new ArrayList<>();
-    private final List<Runnable> listeners = new ArrayList<>();
+    private static final Matrix3 ROT_X_CW = Matrix3.rotationX(DEG_90);
 
-    private static final Matrix3 ROT_X_CW  = Matrix3.rotationX(DEG_90);
     private static final Matrix3 ROT_X_CCW = Matrix3.rotationX(-DEG_90);
-    private static final Matrix3 ROT_Y_CW  = Matrix3.rotationY(DEG_90);
+
+    private static final Matrix3 ROT_Y_CW = Matrix3.rotationY(DEG_90);
+
     private static final Matrix3 ROT_Y_CCW = Matrix3.rotationY(-DEG_90);
-    private static final Matrix3 ROT_Z_CW  = Matrix3.rotationZ(DEG_90);
+
+    private static final Matrix3 ROT_Z_CW = Matrix3.rotationZ(DEG_90);
+
     private static final Matrix3 ROT_Z_CCW = Matrix3.rotationZ(-DEG_90);
+
+    private final List<Cubie> cubies = new ArrayList<>();
+
+    private final List<Runnable> listeners = new ArrayList<>();
 
     public CubeModel() {
         reset();
     }
 
+    /** Create an independent model snapshot for visual previews and animations. */
+    public CubeModel copy() {
+        CubeModel copy = new CubeModel();
+        copy.cubies.clear();
+        for (Cubie cubie : cubies) {
+            copy.cubies.add(cubie.copy());
+        }
+        return copy;
+    }
+
     public void reset() {
         cubies.clear();
-        for (int x = -1; x <= 1; x++)
-            for (int y = -1; y <= 1; y++)
-                for (int z = -1; z <= 1; z++)
+        for (int x = -1; x <= 1; x++) {
+            for (int y = -1; y <= 1; y++) {
+                for (int z = -1; z <= 1; z++) {
                     cubies.add(new Cubie(x, y, z));
+                }
+            }
+        }
         notifyListeners();
     }
 
@@ -36,7 +57,9 @@ public class CubeModel {
     }
 
     private void notifyListeners() {
-        for (Runnable r : listeners) r.run();
+        for (Runnable r : listeners) {
+            r.run();
+        }
     }
 
     public void applyMove(Move move) {
@@ -78,7 +101,9 @@ public class CubeModel {
         int ta2 = tangentAxes[1];
 
         for (Cubie cubie : cubies) {
-            if (cubie.pos[face.axis] != face.value) continue;
+            if (cubie.pos[face.axis] != face.value) {
+                continue;
+            }
 
             int row = cubie.pos[ta1] + 1;
             int col = cubie.pos[ta2] + 1;
@@ -97,8 +122,12 @@ public class CubeModel {
 
     private String vectorToLocalFaceKey(Vector3 v) {
         double ax = Math.abs(v.x), ay = Math.abs(v.y), az = Math.abs(v.z);
-        if (ax > ay && ax > az) return v.x > 0 ? "x+" : "x-";
-        if (ay > ax && ay > az) return v.y > 0 ? "y+" : "y-";
+        if (ax > ay && ax > az) {
+            return v.x > 0 ? "x+" : "x-";
+        }
+        if (ay > ax && ay > az) {
+            return v.y > 0 ? "y+" : "y-";
+        }
         return v.z > 0 ? "z+" : "z-";
     }
 
@@ -108,8 +137,8 @@ public class CubeModel {
 
     public List<Cubie> getCubiesOnFace(Face face) {
         return cubies.stream()
-            .filter(c -> c.pos[face.axis] == face.value)
-            .toList();
+                .filter(c -> c.pos[face.axis] == face.value)
+                .toList();
     }
 
     public List<Move> scramble(int moveCount) {

@@ -53,7 +53,7 @@ public class QuaternionRotation implements RotationStrategy {
                                   double factor) {
         // 应用速度因子调整
         double adjX = prevX + (currX - prevX) * factor;
-        double adjY = prevY - (currY - prevY) * factor; // Y轴翻转
+        double adjY = prevY - (currY - prevY) * factor;
 
         // 使用原地重载计算增量旋转(避免分配新Quaternion)
         arcBallUtils.getArcBallRotationQuaternion(
@@ -64,8 +64,8 @@ public class QuaternionRotation implements RotationStrategy {
         tempQuat1.set(0, 0, 0, 1); // 单位四元数
         Quaternion.interpolate(tempQuat2, tempQuat1, tempQuat3, damping);
 
-        // 累积旋转:新旋转 = 上次旋转 × 阻尼后的增量旋转
-        Quaternion newRot = Quaternion.multiply(lastRotationQuaternion, tempQuat2);
+        // The delta is expressed in the ArcBall/world frame, so pre-multiply it.
+        Quaternion newRot = Quaternion.multiply(tempQuat2, lastRotationQuaternion);
         newRot.normalize();
         lastRotationQuaternion = newRot;
 
