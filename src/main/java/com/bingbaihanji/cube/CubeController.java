@@ -8,7 +8,9 @@ import com.bingbaihanji.cube.model.Move;
 import com.bingbaihanji.cube.view2d.ConcentricCirclesView;
 import com.bingbaihanji.cube.view2d.CrossNetView;
 import com.bingbaihanji.cube.view3d.Cube3DView;
+import javafx.geometry.Insets;
 import javafx.scene.Scene;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuBar;
@@ -22,6 +24,7 @@ import javafx.scene.control.ToolBar;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -86,11 +89,11 @@ public class CubeController {
         root.setTop(buildMenuBar());
 
         SplitPane splitPane = new SplitPane();
-        splitPane.setDividerPositions(0.6);
+        splitPane.setDividerPositions(0.45);
 
-        StackPane viewport3D = new StackPane(cube3DView.getSubScene(), cube3DView.getMiniAxes().getCanvas());
-        StackPane.setAlignment(cube3DView.getMiniAxes().getCanvas(), javafx.geometry.Pos.TOP_LEFT);
-        StackPane.setMargin(cube3DView.getMiniAxes().getCanvas(), new javafx.geometry.Insets(5));
+        StackPane viewport3D = new StackPane(cube3DView.getSubScene(), cube3DView.getViewingAxes().getCanvas());
+        StackPane.setAlignment(cube3DView.getViewingAxes().getCanvas(), javafx.geometry.Pos.TOP_LEFT);
+        StackPane.setMargin(cube3DView.getViewingAxes().getCanvas(), new javafx.geometry.Insets(5));
         viewport3D.getStyleClass().add("viewport-3d");
         viewport3D.setMinWidth(400);
 
@@ -168,8 +171,57 @@ public class CubeController {
         view2DContainer.getStyleClass().add("viewport-2d");
         VBox.setVgrow(view2DContainer, Priority.ALWAYS);
 
-        box.getChildren().addAll(toolbar, view2DContainer);
+        VBox controlPanel = buildFaceControlPanel();
+
+        HBox content = new HBox(4);
+        HBox.setHgrow(view2DContainer, Priority.ALWAYS);
+        content.getChildren().addAll(view2DContainer, controlPanel);
+
+        box.getChildren().addAll(toolbar, content);
+        VBox.setVgrow(content, Priority.ALWAYS);
         return box;
+    }
+
+    private VBox buildFaceControlPanel() {
+        VBox panel = new VBox(8);
+        panel.setPadding(new Insets(8));
+        panel.setStyle("-fx-background-color: #333333; -fx-background-radius: 4;");
+        panel.setMinWidth(130);
+        panel.setMaxWidth(130);
+
+        Label title = new Label("面旋转控制");
+        title.setStyle("-fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 13;");
+        panel.getChildren().add(title);
+
+        Face[][] rows = {{Face.U, Face.D}, {Face.F, Face.B}, {Face.L, Face.R}};
+        String[][] rowColors = {{"#F5F5F5", "#F7D000"}, {"#1FAA4A", "#1E6FD6"}, {"#FF7A1A", "#D92121"}};
+
+        for (int r = 0; r < rows.length; r++) {
+            for (int f = 0; f < 2; f++) {
+                Face face = rows[r][f];
+                String color = rowColors[r][f];
+
+                javafx.scene.layout.HBox row = new javafx.scene.layout.HBox(4);
+                row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+
+                Label faceLabel = new Label(face.notation);
+                faceLabel.setStyle("-fx-text-fill: " + color + "; -fx-font-weight: bold; -fx-font-size: 14;");
+                faceLabel.setMinWidth(22);
+
+                Button ccwBtn = new Button("↺");
+                ccwBtn.setStyle("-fx-font-size: 14; -fx-padding: 1 6; -fx-background-color: #4a4a4a; -fx-text-fill: white; -fx-background-radius: 3;");
+                ccwBtn.setOnAction(e -> engine.executeMove(new Move(face, true)));
+
+                Button cwBtn = new Button("↻");
+                cwBtn.setStyle("-fx-font-size: 14; -fx-padding: 1 6; -fx-background-color: #4a4a4a; -fx-text-fill: white; -fx-background-radius: 3;");
+                cwBtn.setOnAction(e -> engine.executeMove(new Move(face, false)));
+
+                row.getChildren().addAll(faceLabel, ccwBtn, cwBtn);
+                panel.getChildren().add(row);
+            }
+        }
+
+        return panel;
     }
 
     private HBox buildStatusBar() {

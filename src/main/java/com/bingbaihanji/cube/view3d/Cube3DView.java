@@ -7,7 +7,7 @@ import com.bingbaihanji.cube.model.Cubie;
 import com.bingbaihanji.cube.model.Face;
 import com.bingbaihanji.cube.model.Move;
 import com.bingbaihanji.rotation.QuaternionRotation;
-import com.bingbaihanji.view.MiniAxes;
+import com.bingbaihanji.view.ViewingAxes;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
 import javafx.animation.Timeline;
@@ -33,7 +33,7 @@ public class Cube3DView {
 
     private final CameraSystem cameraSystem;
 
-    private final MiniAxes miniAxes;
+    private final ViewingAxes viewingAxes;
 
     // World rotation is handled by the same quaternion-based ArcBall strategy used by the rest of the app.
     private final QuaternionRotation worldRotationStrategy = new QuaternionRotation();
@@ -59,7 +59,7 @@ public class Cube3DView {
     public Cube3DView(CubeModel model) {
         this.model = model;
         this.cameraSystem = new CameraSystem(new QuaternionRotation());
-        this.miniAxes = new MiniAxes();
+        this.viewingAxes = new ViewingAxes(100);
         init();
     }
 
@@ -74,12 +74,16 @@ public class Cube3DView {
 
         buildCubies();
 
-        AmbientLight ambient = new AmbientLight(Color.color(0.4, 0.4, 0.4));
-        PointLight point = new PointLight(Color.color(0.8, 0.8, 0.8));
-        point.setTranslateX(5);
-        point.setTranslateY(-8);
-        point.setTranslateZ(-10);
-        worldRoot.getChildren().addAll(ambient, point);
+        AmbientLight ambient = new AmbientLight(Color.color(0.9, 0.9, 0.9));
+        PointLight point1 = new PointLight(Color.color(0.5, 0.5, 0.5));
+        point1.setTranslateX(8);
+        point1.setTranslateY(-10);
+        point1.setTranslateZ(-12);
+        PointLight point2 = new PointLight(Color.color(0.3, 0.3, 0.3));
+        point2.setTranslateX(-8);
+        point2.setTranslateY(10);
+        point2.setTranslateZ(12);
+        worldRoot.getChildren().addAll(ambient, point1, point2);
 
         // Set initial viewing angle via rotation strategy
         cameraSystem.getRotationStrategy().reset(-24, -35);
@@ -144,7 +148,7 @@ public class Cube3DView {
                 width, height, currX, currY, mousePosX, mousePosY, 1.0);
 
         // Update mini axes
-        miniAxes.updateFromAffine(worldRotationStrategy.getRotationAffine());
+        viewingAxes.updateAxes(worldRotationStrategy.getRotationAffine());
 
         mousePosX = currX;
         mousePosY = currY;
@@ -235,14 +239,14 @@ public class Cube3DView {
 
     public void setViewPreset(ViewPreset preset) {
         cameraSystem.setPresetView(preset);
-        miniAxes.updateFromAffine(worldRotationStrategy.getRotationAffine());
+        viewingAxes.updateAxes(worldRotationStrategy.getRotationAffine());
     }
 
     public SubScene getSubScene() {return subScene;}
 
     public CameraSystem getCameraSystem() {return cameraSystem;}
 
-    public MiniAxes getMiniAxes() {return miniAxes;}
+    public ViewingAxes getViewingAxes() {return viewingAxes;}
 
     public boolean isAnimating() {return animating;}
 

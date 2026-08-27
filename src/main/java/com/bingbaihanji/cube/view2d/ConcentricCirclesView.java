@@ -162,16 +162,39 @@ public class ConcentricCirclesView extends Pane {
         return centers;
     }
 
+    /** Compute the centroid of each face's 9 sticker positions (for same-face pivot). */
+    private Map<Face, double[]> computeFaceCentroids(double[][] centers) {
+        Map<Face, double[]> centroids = new HashMap<>();
+        for (Face face : Face.values()) {
+            double sx = 0, sy = 0;
+            int count = 0;
+            for (int row = 0; row < 3; row++) {
+                for (int col = 0; col < 3; col++) {
+                    double[] pt = slotPoint(new Slot(face, row, col), centers);
+                    if (pt != null) {
+                        sx += pt[0];
+                        sy += pt[1];
+                        count++;
+                    }
+                }
+            }
+            if (count > 0) {
+                centroids.put(face, new double[]{sx / count, sy / count});
+            }
+        }
+        return centroids;
+    }
+
     private List<Flight> buildRingFlights(Move move, CubeModel target, double[][] centers) {
         Map<Integer, Cubie> targetById = new HashMap<>();
         for (Cubie cubie : target.getCubies()) {
             targetById.put(cubie.id, cubie);
         }
 
+        Map<Face, double[]> centroids = computeFaceCentroids(centers);
+
         List<Flight> result = new ArrayList<>();
-        int sign = move.ccw ? 1 : -1;
-        double[] center = centers[move.face.axis];
-        double ringRadius = move.face.value > 0 ? RADII[0] : RADII[2];
+        int sign = move.ccw ? -1 : 1;
         for (Cubie cubie : model.getCubiesOnFace(move.face)) {
             Cubie targetCubie = targetById.get(cubie.id);
             if (targetCubie == null) {
@@ -191,9 +214,28 @@ public class ConcentricCirclesView extends Pane {
                     continue;
                 }
 
-                double sweep = signedSweep(fromPoint, toPoint, center, sign);
-                result.add(new Flight(from, to, fromPoint, toPoint, center, sweep,
-                        ringRadius, sticker.getValue().color));
+                // planarFlightPath logic from HTML prototype:
+                // Same-face stickers: pivot = face centroid, trackRadius = -1 (no ring-locking)
+                // Cross-face stickers: pivot = rotating face's bundle center, trackRadius = specific ring
+                double[] pivot;
+                double sweep;
+                double trackRadius;
+
+                if (from.face == move.face && to.face == move.face) {
+                    // Same-face sticker: pivot = centroid of the rotating face
+                    pivot = centroids.get(move.face);
+                    sweep = signedSweep(fromPoint, toPoint, pivot, sign);
+                    trackRadius = -1; // No ring-locking
+                } else {
+                    // Cross-face sticker: pivot = rotating face's bundle center
+                    int crossSign = move.face.value * sign;
+                    pivot = centers[move.face.axis];
+                    trackRadius = move.face.value > 0 ? RADII[0] : RADII[2];
+                    sweep = signedSweep(fromPoint, toPoint, pivot, crossSign);
+                }
+
+                result.add(new Flight(from, to, fromPoint, toPoint, pivot, sweep,
+                        trackRadius, sticker.getValue().color));
             }
         }
         return result;
@@ -258,8 +300,8 @@ public class ConcentricCirclesView extends Pane {
 
         int[] otherAxes = otherAxes(face.axis);
         return circleIntersection(
-                centers[otherAxes[0]][0], centers[otherAxes[0]][1], RADII[pos1 + 1],
-                centers[otherAxes[1]][0], centers[otherAxes[1]][1], RADII[pos2 + 1],
+                centers[otherAxes[0]][0], centers[otherAxes[0]][1], RADII[1 - pos1],
+                centers[otherAxes[1]][0], centers[otherAxes[1]][1], RADII[1 - pos2],
                 face.value > 0);
     }
 
@@ -291,15 +333,21 @@ public class ConcentricCirclesView extends Pane {
         double trackRadius = flight.ringRadius;
         double radius;
 
-        // Docking: 前14%径向移动到轨道，中间72%沿弧旋转，后14%径向移动到目标
-        if (t < 0.14) {
-            double dt = t / 0.14;
-            radius = r0 + (trackRadius - r0) * dt;
-        } else if (t < 0.86) {
-            radius = trackRadius;
+        if (trackRadius < 0) {
+            // No ring-locking (same-face stickers): simple linear interpolation
+            radius = r0 + (r1 - r0) * t;
         } else {
-            double dt = (t - 0.86) / 0.14;
-            radius = trackRadius + (r1 - trackRadius) * dt;
+            // Ring-locking (cross-face stickers): 3-phase docking
+            // 前14%径向移动到轨道，中间72%沿弧旋转，后14%径向移动到目标
+            if (t < 0.14) {
+                double dt = t / 0.14;
+                radius = r0 + (trackRadius - r0) * dt;
+            } else if (t < 0.86) {
+                radius = trackRadius;
+            } else {
+                double dt = (t - 0.86) / 0.14;
+                radius = trackRadius + (r1 - trackRadius) * dt;
+            }
         }
 
         return new double[]{ox + radius * Math.cos(angle), oy + radius * Math.sin(angle)};
@@ -341,8 +389,8 @@ public class ConcentricCirclesView extends Pane {
                 int pos1 = getPosOnAxis(face, row, col, tangentAxes[0]);
                 int pos2 = getPosOnAxis(face, row, col, tangentAxes[1]);
 
-                double r1 = RADII[pos1 + 1];
-                double r2 = RADII[pos2 + 1];
+                double r1 = RADII[1 - pos1];
+                double r2 = RADII[1 - pos2];
 
                 double[] pt = circleIntersection(
                         centers[ax1][0], centers[ax1][1], r1,

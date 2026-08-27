@@ -79,7 +79,10 @@ public class CubeModel {
                 cubie.pos[0] = (int) Math.round(newPos.x);
                 cubie.pos[1] = (int) Math.round(newPos.y);
                 cubie.pos[2] = (int) Math.round(newPos.z);
-                cubie.orient.mulSelf(rot);
+                // The layer rotation is expressed in world space, just like the
+                // position update above. Pre-multiplying keeps each local sticker
+                // aligned with its rotated world-facing normal.
+                cubie.orient = Matrix3.multiply(rot, cubie.orient);
             }
         }
     }

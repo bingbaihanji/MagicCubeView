@@ -88,11 +88,11 @@ public class Cubie3D extends Group {
             }
             case F -> {
                 box = new Box(SIZE, SIZE, 0.02);
-                box.setTranslateZ(HALF);
+                box.setTranslateZ(-HALF);
             }
             case B -> {
                 box = new Box(SIZE, SIZE, 0.02);
-                box.setTranslateZ(-HALF);
+                box.setTranslateZ(HALF);
             }
             case R -> {
                 box = new Box(0.02, SIZE, SIZE);

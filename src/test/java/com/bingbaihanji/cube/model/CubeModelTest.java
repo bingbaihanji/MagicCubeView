@@ -104,4 +104,23 @@ class CubeModelTest {
             for (int c = 0; c < 3; c++)
                 assertEquals(Face.F, grid[r][c], "F face should be all F color");
     }
+
+    @Test
+    void consecutiveMoves_keepEveryOuterSlotCoveredByASticker() {
+        model.applyMove(new Move(Face.R, false));
+        model.applyMove(new Move(Face.F, false));
+        model.applyMove(new Move(Face.U, true));
+        model.applyMove(new Move(Face.L, false));
+        model.applyMove(new Move(Face.B, true));
+
+        for (Face face : Face.values()) {
+            Face[][] grid = model.getFaceGrid(face);
+            for (int row = 0; row < 3; row++) {
+                for (int col = 0; col < 3; col++) {
+                    assertNotNull(grid[row][col],
+                            "Face " + face + " must not expose a cubie's internal side");
+                }
+            }
+        }
+    }
 }
