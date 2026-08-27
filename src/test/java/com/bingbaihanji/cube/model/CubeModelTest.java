@@ -1,10 +1,14 @@
 package com.bingbaihanji.cube.model;
 
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CubeModelTest {
+
     private CubeModel model;
 
     @BeforeEach
@@ -23,9 +27,11 @@ class CubeModelTest {
         model.reset();
         Face[][] grid = model.getFaceGrid(Face.U);
         Face color = grid[0][0];
-        for (int r = 0; r < 3; r++)
-            for (int c = 0; c < 3; c++)
+        for (int r = 0; r < 3; r++) {
+            for (int c = 0; c < 3; c++) {
                 assertEquals(color, grid[r][c], "All U stickers should be same color after reset");
+            }
+        }
     }
 
     @Test
@@ -33,9 +39,11 @@ class CubeModelTest {
         model.applyMove(new Move(Face.U, false));
         Face[][] uGrid = model.getFaceGrid(Face.U);
         Face color = uGrid[0][0];
-        for (int r = 0; r < 3; r++)
-            for (int c = 0; c < 3; c++)
+        for (int r = 0; r < 3; r++) {
+            for (int c = 0; c < 3; c++) {
                 assertEquals(color, uGrid[r][c]);
+            }
+        }
     }
 
     @Test
@@ -46,10 +54,12 @@ class CubeModelTest {
         for (Face face : Face.values()) {
             Face[][] grid = model.getFaceGrid(face);
             Face color = grid[0][0];
-            for (int r = 0; r < 3; r++)
-                for (int c = 0; c < 3; c++)
+            for (int r = 0; r < 3; r++) {
+                for (int c = 0; c < 3; c++) {
                     assertEquals(color, grid[r][c],
-                        "Face " + face + " should be uniform after 4x R");
+                            "Face " + face + " should be uniform after 4x R");
+                }
+            }
         }
     }
 
@@ -60,10 +70,12 @@ class CubeModelTest {
         for (Face face : Face.values()) {
             Face[][] grid = model.getFaceGrid(face);
             Face color = grid[0][0];
-            for (int r = 0; r < 3; r++)
-                for (int c = 0; c < 3; c++)
+            for (int r = 0; r < 3; r++) {
+                for (int c = 0; c < 3; c++) {
                     assertEquals(color, grid[r][c],
-                        "Face " + face + " should be solved after R + R'");
+                            "Face " + face + " should be solved after R + R'");
+                }
+            }
         }
     }
 
@@ -74,10 +86,12 @@ class CubeModelTest {
         for (Face face : Face.values()) {
             Face[][] grid = model.getFaceGrid(face);
             Face color = grid[0][0];
-            for (int r = 0; r < 3; r++)
-                for (int c = 0; c < 3; c++)
+            for (int r = 0; r < 3; r++) {
+                for (int c = 0; c < 3; c++) {
                     assertEquals(color, grid[r][c],
-                        "Face " + face + " should be solved after F2 + F2");
+                            "Face " + face + " should be solved after F2 + F2");
+                }
+            }
         }
     }
 
@@ -87,22 +101,30 @@ class CubeModelTest {
         model.scramble(10);
         Face[][] after = model.getFaceGrid(Face.U);
         boolean changed = false;
-        for (int r = 0; r < 3 && !changed; r++)
-            for (int c = 0; c < 3 && !changed; c++)
-                if (before[r][c] != after[r][c]) changed = true;
+        for (int r = 0; r < 3 && !changed; r++) {
+            for (int c = 0; c < 3 && !changed; c++) {
+                if (before[r][c] != after[r][c]) {
+                    changed = true;
+                }
+            }
+        }
         assertTrue(changed, "Scramble should change the cube state");
     }
 
     @Test
     void getFaceGrid_returnsCorrectColors() {
         Face[][] grid = model.getFaceGrid(Face.U);
-        for (int r = 0; r < 3; r++)
-            for (int c = 0; c < 3; c++)
+        for (int r = 0; r < 3; r++) {
+            for (int c = 0; c < 3; c++) {
                 assertEquals(Face.U, grid[r][c], "U face should be all U color");
+            }
+        }
         grid = model.getFaceGrid(Face.F);
-        for (int r = 0; r < 3; r++)
-            for (int c = 0; c < 3; c++)
+        for (int r = 0; r < 3; r++) {
+            for (int c = 0; c < 3; c++) {
                 assertEquals(Face.F, grid[r][c], "F face should be all F color");
+            }
+        }
     }
 
     @Test

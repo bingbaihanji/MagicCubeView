@@ -11,127 +11,230 @@ import javafx.scene.transform.NonInvertibleTransformException;
 import javafx.scene.transform.Transform;
 
 /**
- * ViewingAxes 用于在 JavaFX 场景中绘制三维坐标轴的 2D 表示,
- * 并在轴的外侧绘制由三条椭圆虚线组成的"球体轮廓"(投影后的圆 -> 椭圆).
- * 优化点:修复标签消失问题,实现颜色与坐标轴匹配,所有椭圆使用暗色虚线.
+ * 三维坐标轴的 2D 投影指示器.
  * <p>
- * 设计要点:
- * - 在世界坐标系中以原点为中心建立单位圆(半径 = axisLength),分别位于三个与坐标轴垂直的平面上(XY,XZ,YZ 平面).
- * - 将这些圆上的若干采样点用当前视图变换投影到屏幕,连线得到投影椭圆,虚线绘制.
- * - 椭圆与坐标轴"内切"(因为圆半径就是轴的一半长度),并随视角正确变形.
+ * 在 JavaFX 场景中绘制三维坐标轴的 2D 表示,并在轴的外侧绘制由三条椭圆虚线组成的
+ * "球体轮廓"(投影后的圆变为椭圆).
+ * </p>
+ *
+ * <h3>设计要点</h3>
+ * <ul>
+ *   <li>在世界坐标系中以原点为中心建立单位圆(半径 = axisLength),分别位于三个与坐标轴垂直的
+ *       平面上(XY,XZ,YZ 平面)</li>
+ *   <li>将这些圆上的采样点用当前视图变换投影到屏幕,连线得到投影椭圆,虚线绘制</li>
+ *   <li>椭圆与坐标轴"内切"(因为圆半径就是轴的一半长度),并随视角正确变形</li>
+ *   <li>球体晕圈使用两层半透明圆形营造立体感</li>
+ * </ul>
+ *
+ * <h3>坐标轴颜色</h3>
+ * <ul>
+ *   <li>X 轴 — {@link Color#ORANGERED} 橙红色</li>
+ *   <li>Y 轴 — {@link Color#LIME} 绿色</li>
+ *   <li>Z 轴 — {@link Color#DODGERBLUE} 蓝色</li>
+ * </ul>
+ *
+ * <h3>使用场景</h3>
+ * <ul>
+ *   <li>放置在 3D 视口的左上角,辅助用户理解当前视角方向</li>
+ *   <li>在相机旋转时通过 {@link #updateAxes(Transform)} 同步更新</li>
+ * </ul>
+ *
+ * @author bingbaihanji
+ * @see MiniAxes 迷你坐标轴,用于多视口右下角的简化版本
  */
 public final class ViewingAxes {
     // ===================== 常量定义(统一管理,便于修改) =====================
 
     /**
-     * 坐标轴边距(用于计算轴长度)
+     * 坐标轴边距(像素).
+     * <p>
+     * 用于计算轴长度,从画布边缘留出的空白区域.
+     * </p>
      */
     private static final double BORDER_SIZE = 5.0;
 
     /**
-     * 字体大小
+     * 坐标轴标签字体大小(像素).
      */
     private static final double FONT_SIZE = 14.0;
 
     /**
-     * 用于采样投影圆的分段数(越大越平滑)
+     * 用于采样投影圆的分段数.
+     * <p>
+     * 值越大椭圆越平滑,但计算量也越大.
+     * </p>
+     * <b>默认值:</b> {@code 128}
      */
     private static final int CIRCLE_SEGMENTS = 128;
 
     /**
-     * 标签偏移量(避免与轴线重叠)
+     * 标签偏移量(像素).
+     * <p>
+     * 标签文字距离轴端点的偏移距离,避免与轴线重叠.
+     * </p>
      */
     private static final double LABEL_OFFSET = 12.0;
 
     /**
-     * 球体晕圈放大系数
+     * 球体晕圈第一层放大系数.
+     * <p>
+     * 第一层晕圈半径 = 轴长度 * 此系数.
+     * </p>
      */
     private static final double GLOW_SCALE_1 = 1.05;
 
+    /**
+     * 球体晕圈第二层放大系数.
+     * <p>
+     * 第二层晕圈半径 = 轴长度 * 此系数.
+     * </p>
+     */
     private static final double GLOW_SCALE_2 = 1.2;
 
     /**
-     * 轴长度占半画布的缩放因子(留出边距)
+     * 轴长度占半画布的缩放因子.
+     * <p>
+     * 留出边距后,轴长度 = (画布尺寸/2 - 边距) * 此因子.
+     * </p>
+     * <b>默认值:</b> {@code 0.9}
      */
     private static final double AXIS_LENGTH_FACTOR = 0.9;
 
-    // 坐标轴颜色常量(核心色调)
+    /**
+     * X 轴颜色(橙红色).
+     */
     private static final Color X_AXIS_COLOR = Color.ORANGERED;
 
+    /**
+     * Y 轴颜色(绿色).
+     */
     private static final Color Y_AXIS_COLOR = Color.LIME;
 
+    /**
+     * Z 轴颜色(蓝色).
+     */
     private static final Color Z_AXIS_COLOR = Color.DODGERBLUE;
 
-    // 椭圆统一使用暗色虚线样式
+    /**
+     * 椭圆透明度.
+     * <p>
+     * 取值范围 [0, 1],值越小越透明.
+     * </p>
+     */
     private static final double ELLIPSE_ALPHA = 0.5;
 
+    /**
+     * 椭圆亮度因子.
+     * <p>
+     * 用于从轴主色调派生椭圆颜色,值越小椭圆越暗.
+     * </p>
+     */
     private static final double ELLIPSE_BRIGHTNESS = 0.7;
 
+    /**
+     * 虚线模式.
+     * <p>
+     * 格式为 [线段长度, 间隔长度],交替重复.
+     * </p>
+     */
     private static final double[] DASH_PATTERN = {5, 5};
 
-    // 球体晕圈透明度
+    /**
+     * 第一层球体晕圈透明度.
+     */
     private static final double GLOW_ALPHA_1 = 0.06;
 
+    /**
+     * 第二层球体晕圈透明度.
+     */
     private static final double GLOW_ALPHA_2 = 0.03;
 
     // ===================== 成员变量 =====================
 
     /**
-     * 绘制用画布
+     * 绘制用画布.
      */
     private final Canvas canvas;
 
     /**
-     * 当前视图变换(取反后用于绘制)
+     * 当前视图变换矩阵.
+     * <p>
+     * 存储世界坐标到屏幕坐标的仿射变换.
+     * 通过 {@link #updateAxes(Transform)} 更新.
+     * </p>
      */
     private final Affine currentViewTransform = new Affine();
 
     /**
-     * 坐标轴文字字体
+     * 坐标轴标签字体.
      */
     private final Font axisFont;
 
     /**
-     * 预分配投影点数组(复用以避免每帧GC)
+     * 预分配的投影点 X 坐标数组.
+     * <p>
+     * 复用以避免每帧 GC 分配.长度为 {@link #CIRCLE_SEGMENTS} + 1.
+     * </p>
      */
     private final double[] circleXs = new double[CIRCLE_SEGMENTS + 1];
 
+    /**
+     * 预分配的投影点 Y 坐标数组.
+     * <p>
+     * 复用以避免每帧 GC 分配.长度为 {@link #CIRCLE_SEGMENTS} + 1.
+     * </p>
+     */
     private final double[] circleYs = new double[CIRCLE_SEGMENTS + 1];
 
     /**
-     * 坐标轴端点(世界坐标)
+     * X 轴负方向端点(世界坐标).
      */
     private Point3D xNegative, xPositive;
 
+    /**
+     * Y 轴端点(世界坐标).
+     */
     private Point3D yNegative, yPositive;
 
+    /**
+     * Z 轴端点(世界坐标).
+     */
     private Point3D zNegative, zPositive;
 
     /**
-     * 坐标轴端点(屏幕坐标)
+     * X 轴端点(屏幕坐标).
      */
     private Point3D xNegativeScreen, xPositiveScreen;
 
+    /**
+     * Y 轴端点(屏幕坐标).
+     */
     private Point3D yNegativeScreen, yPositiveScreen;
 
+    /**
+     * Z 轴端点(屏幕坐标).
+     */
     private Point3D zNegativeScreen, zPositiveScreen;
 
     /**
-     * 坐标轴中心点(屏幕坐标)
+     * 坐标轴中心点(屏幕坐标).
      */
     private Point3D centerScreen;
 
     /**
-     * 轴长度(半轴,从中心到正端点的长度,世界坐标单位)
+     * 轴长度(半轴,从中心到正端点的长度,世界坐标单位).
+     * <p>
+     * 默认值为 0.0,在 {@link #setSize(double)} 中根据画布尺寸计算.
+     * </p>
      */
     private double axisLength = 0.0;
 
     // ===================== 构造方法与基础方法 =====================
 
     /**
-     * 创建 ViewingAxes
+     * 创建 ViewingAxes 实例.
      *
-     * @param size 坐标轴画布大小(正方形边长)
+     * @param size 坐标轴画布大小(正方形边长,单位:像素)
      */
     public ViewingAxes(double size) {
         this.axisFont = new Font("Arial", FONT_SIZE);
@@ -140,14 +243,21 @@ public final class ViewingAxes {
     }
 
     /**
-     * 获取画布
+     * 获取坐标轴画布.
+     *
+     * @return 用于绘制坐标轴的 {@link Canvas} 节点
      */
     public Canvas getCanvas() {
         return this.canvas;
     }
 
     /**
-     * 设置画布尺寸并初始化坐标轴位置
+     * 设置画布尺寸并重新初始化坐标轴位置.
+     * <p>
+     * 画布宽度会略大于传入尺寸(1.1 倍)以防止标签文字被裁切.
+     * </p>
+     *
+     * @param size 新的画布尺寸(正方形边长,单位:像素)
      */
     public void setSize(double size) {
         // 略宽一点防止文字被裁切
@@ -159,9 +269,13 @@ public final class ViewingAxes {
     }
 
     /**
-     * 根据新的 3D 变换更新坐标轴
+     * 根据新的 3D 变换更新坐标轴方向.
+     * <p>
+     * 使用视图变换的逆矩阵,保证坐标轴方向与模型旋转一致.
+     * 如果变换矩阵不可逆,则保留旧的变换以避免崩溃.
+     * </p>
      *
-     * @param transform 当前场景的 3D 变换
+     * @param transform 当前场景的 3D 变换矩阵
      */
     public void updateAxes(Transform transform) {
         try {
@@ -175,7 +289,10 @@ public final class ViewingAxes {
     }
 
     /**
-     * 重新绘制坐标轴(使用当前变换)
+     * 使用当前变换重新绘制坐标轴.
+     * <p>
+     * 在不改变变换的情况下强制重绘,例如画布尺寸变化时.
+     * </p>
      */
     public void redrawAxes() {
         drawAxes();
@@ -184,7 +301,12 @@ public final class ViewingAxes {
     // ===================== 初始化与核心绘制 =====================
 
     /**
-     * 初始化坐标轴端点(世界坐标)
+     * 初始化坐标轴端点(世界坐标).
+     * <p>
+     * 根据画布尺寸计算轴长度,并设置六个方向的端点坐标.
+     * </p>
+     *
+     * @param size 画布尺寸(单位:像素)
      */
     private void setupAxes(double size) {
         // axisLength 是从中心到正端点的长度(世界坐标)
@@ -198,7 +320,15 @@ public final class ViewingAxes {
     }
 
     /**
-     * 绘制三维坐标轴与包裹其外的"球体"椭圆轮廓(核心方法)
+     * 绘制三维坐标轴与包裹其外的"球体"椭圆轮廓(核心绘制方法).
+     * <p>
+     * 绘制顺序(从后到前):
+     * <ol>
+     *   <li>球体晕圈(背景层)</li>
+     *   <li>投影椭圆(球的等投影轮廓,暗色虚线)</li>
+     *   <li>坐标轴线与标签(最前层)</li>
+     * </ol>
+     * </p>
      */
     private void drawAxes() {
         // 设置变换的平移:将3D原点映射到画布中心
@@ -236,13 +366,17 @@ public final class ViewingAxes {
     }
 
     /**
-     * 绘制单条轴线与标签(修复标签消失问题)
+     * 绘制单条轴线与标签.
+     * <p>
+     * 轴线从负端点绘制到正端点(经过中心),标签沿轴线延长线方向偏移显示.
+     * 正端标签显示 "+X"/"+Y"/"+Z",负端标签显示 "-X"/"-Y"/"-Z".
+     * </p>
      *
      * @param gc    绘图上下文
      * @param start 负方向端点(屏幕坐标)
      * @param end   正方向端点(屏幕坐标)
      * @param color 轴颜色
-     * @param label 坐标轴名称
+     * @param label 坐标轴名称(如 "X","Y","Z")
      */
     private void drawAxis(GraphicsContext gc, Point3D start, Point3D end, Color color, String label) {
         // 绘制轴线
@@ -279,14 +413,16 @@ public final class ViewingAxes {
     }
 
     /**
-     * 绘制投影圆(椭圆):手动计算仿射变换,避免Point3D分配
+     * 绘制投影圆(椭圆).
      * <p>
-     * 所有椭圆均使用暗色虚线样式
+     * 手动计算仿射变换以避免 {@link Point3D} 分配开销.
+     * 在世界坐标系中生成对应平面上的圆形采样点,通过视图变换投影到屏幕空间.
+     * 所有椭圆均使用暗色虚线样式.
      * </p>
      *
      * @param gc        绘图上下文
-     * @param axis      对应坐标轴(决定椭圆平面与颜色)
-     * @param axisColor 坐标轴主色调(用于匹配椭圆颜色)
+     * @param axis      对应坐标轴(决定椭圆所在平面:X 对应 YZ 平面,Y 对应 XZ 平面,Z 对应 XY 平面)
+     * @param axisColor 坐标轴主色调(用于派生椭圆颜色)
      */
     private void drawProjectedCircle(GraphicsContext gc, Axis axis, Color axisColor) {
         final double twoPI = Math.PI * 2.0;
@@ -346,7 +482,14 @@ public final class ViewingAxes {
     }
 
     /**
-     * 绘制球体柔和晕圈(背景层)
+     * 绘制球体柔和晕圈(背景层).
+     * <p>
+     * 使用两层半透明灰色圆形营造立体球体的感觉:
+     * <ul>
+     *   <li>第一层:半径 = 轴长度 * {@link #GLOW_SCALE_1},透明度 = {@link #GLOW_ALPHA_1}</li>
+     *   <li>第二层:半径 = 轴长度 * {@link #GLOW_SCALE_2},透明度 = {@link #GLOW_ALPHA_2}</li>
+     * </ul>
+     * </p>
      *
      * @param gc 绘图上下文
      */
@@ -368,7 +511,12 @@ public final class ViewingAxes {
     // ===================== 内部枚举 =====================
 
     /**
-     * 简单枚举:指定哪个轴的平面用来绘制圆
+     * 坐标轴枚举,指定绘制椭圆时使用哪个轴的垂直平面.
+     * <ul>
+     *   <li>{@link #X} — YZ 平面(X 轴垂直于此平面)</li>
+     *   <li>{@link #Y} — XZ 平面(Y 轴垂直于此平面)</li>
+     *   <li>{@link #Z} — XY 平面(Z 轴垂直于此平面)</li>
+     * </ul>
      */
     private enum Axis {
         X,

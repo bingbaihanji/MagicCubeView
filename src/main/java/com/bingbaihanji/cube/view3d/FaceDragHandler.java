@@ -15,36 +15,63 @@ import javafx.scene.transform.Transform;
 import java.util.function.Consumer;
 
 /**
- * 处理 Ctrl+鼠标左键 拖拽魔方面进行旋转。
- * 普通鼠标左键拖拽由 MouseInteraction 处理弧球旋转。
+ * 魔方面拖拽旋转处理器.
+ * <p>
+ * 处理 Ctrl+鼠标左键 拖拽魔方面进行旋转操作.
+ * 普通鼠标左键拖拽由 {@link com.bingbaihanji.interaction.MouseInteraction} 处理弧球旋转.
+ * <p>
+ * <b>工作流程</b>:
+ * <ol>
+ *   <li>Ctrl+左键按下:通过3D拾取确定被点击的面和方块</li>
+ *   <li>拖拽:根据鼠标拖拽方向与面的切线方向的关系,确定旋转轴和方向</li>
+ *   <li>释放:触发 {@link Move} 操作回调</li>
+ * </ol>
  */
 public class FaceDragHandler {
 
+    /** 3D视图引用(用于获取变换矩阵) */
     private final Cube3DView cube3DView;
 
+    /** 魔方状态模型 */
     private final CubeModel model;
 
+    /** 操作触发回调 */
     private Consumer<Move> onMoveTriggered;
 
-    // Drag state — only active when Ctrl is held
+    /** 是否正在拖拽(仅在 Ctrl 按住时激活) */
     private boolean dragging = false;
 
+    /** 被点击的面 */
     private Face hitFace = null;
 
+    /** 按下时的屏幕坐标 */
     private Point2D pressScreen = null;
 
+    /**
+     * 创建面拖拽处理器.
+     *
+     * @param cube3DView 3D视图
+     * @param model      魔方模型
+     */
     public FaceDragHandler(Cube3DView cube3DView, CubeModel model) {
         this.cube3DView = cube3DView;
         this.model = model;
     }
 
+    /**
+     * 设置操作触发回调.
+     *
+     * @param callback 当拖拽确定旋转方向后调用,接收 Move 对象
+     */
     public void setOnMoveTriggered(Consumer<Move> callback) {
         this.onMoveTriggered = callback;
     }
 
     /**
-     * Attach event filters to the SubScene. Only Ctrl+Left-press starts face drag;
-     * all other events pass through to MouseInteraction for arcball rotation.
+     * 将事件过滤器绑定到 SubScene.
+     * 仅 Ctrl+左键按下启动面拖拽,其他事件传递给 MouseInteraction 处理弧球旋转.
+     *
+     * @param subScene 3D子场景
      */
     public void attachToSubScene(SubScene subScene) {
         subScene.addEventFilter(MouseEvent.MOUSE_PRESSED, this::handlePress);
@@ -52,10 +79,14 @@ public class FaceDragHandler {
         subScene.addEventFilter(MouseEvent.MOUSE_RELEASED, this::handleRelease);
     }
 
+    /**
+     * 处理鼠标按下事件.
+     * 仅响应 Ctrl+左键,通过3D拾取确定被点击的面.
+     */
     private void handlePress(MouseEvent e) {
-        // Only start face drag on Ctrl + Left mouse button
+        // 仅在 Ctrl + 左键时启动面拖拽
         if (e.getButton() != MouseButton.PRIMARY || !e.isControlDown()) {
-            return; // Let MouseInteraction handle arcball rotation
+            return; // 让 MouseInteraction 处理弧球旋转
         }
 
         Node hit = pickCubieFace(e);
@@ -78,14 +109,19 @@ public class FaceDragHandler {
         e.consume();
     }
 
+    /**
+     * 处理鼠标拖拽事件.
+     * 当拖拽距离超过阈值时,确定旋转方向并触发操作.
+     */
     private void handleDrag(MouseEvent e) {
         if (!dragging) {
-            return; // Not our drag — pass through
+            return; // 非本次拖拽,传递事件
         }
 
         Point2D current = new Point2D(e.getScreenX(), e.getScreenY());
         Point2D delta = current.subtract(pressScreen);
 
+        // 拖拽距离超过阈值时确定旋转方向
         if (delta.magnitude() > 8) {
             Move move = determineMove(hitFace, delta);
             if (move != null && onMoveTriggered != null) {
@@ -98,9 +134,12 @@ public class FaceDragHandler {
         e.consume();
     }
 
+    /**
+     * 处理鼠标释放事件,重置拖拽状态.
+     */
     private void handleRelease(MouseEvent e) {
         if (!dragging) {
-            return; // Not our drag — pass through
+            return; // 非本次拖拽,传递事件
         }
         dragging = false;
         hitFace = null;
@@ -108,6 +147,12 @@ public class FaceDragHandler {
         e.consume();
     }
 
+    /**
+     * 通过3D拾取获取被点击的方块面节点.
+     *
+     * @param e 鼠标事件
+     * @return 被点击的 Box 节点,无效则返回 null
+     */
     private Node pickCubieFace(MouseEvent e) {
         javafx.scene.input.PickResult pr = e.getPickResult();
         if (pr == null) {
@@ -118,7 +163,7 @@ public class FaceDragHandler {
             return null;
         }
 
-        // Verify parent is a Cubie3D
+        // 验证父节点是 Cubie3D
         if (!(node.getParent() instanceof Cubie3D)) {
             return null;
         }
@@ -126,6 +171,12 @@ public class FaceDragHandler {
         return node;
     }
 
+    /**
+     * 查找节点的 Cubie3D 父节点.
+     *
+     * @param node 子节点
+     * @return Cubie3D 父节点,不存在则返回 null
+     */
     private Cubie3D findParentCubie3D(Node node) {
         javafx.scene.Parent parent = node.getParent();
         if (parent instanceof Cubie3D cubie3D) {
@@ -135,24 +186,31 @@ public class FaceDragHandler {
     }
 
     /**
-     * Determine the Move from a face hit and a screen-space drag direction.
+     * 根据被点击的面和拖拽方向确定旋转操作.
+     * <p>
+     * 将面的两个切线轴投影到屏幕空间,比较拖拽方向与哪个切线轴更平行,
+     * 从而确定旋转轴和旋转方向.
+     *
+     * @param face  被点击的面
+     * @param delta 屏幕空间的拖拽向量
+     * @return 确定的旋转操作,无法确定时返回 null
      */
     private Move determineMove(Face face, Point2D delta) {
-        // Get tangent axes in model space
+        // 获取模型空间中的切线轴
         int[] tangentAxes = face.tangentAxes();
         int axis0 = tangentAxes[0];
         int axis1 = tangentAxes[1];
 
-        // Project model tangent axes to screen space
+        // 将模型切线轴投影到屏幕空间
         Point3D tan0Model = axisToVector(axis0);
         Point3D tan1Model = axisToVector(axis1);
 
         Transform localToScene = cube3DView.getCubeGroup().getLocalToSceneTransform();
-        // A tangent is a direction, so do not apply the transform translation.
+        // 切线是方向向量,不应用变换的平移部分
         Point3D tan0Scene = localToScene.deltaTransform(tan0Model);
         Point3D tan1Scene = localToScene.deltaTransform(tan1Model);
 
-        // Project to 2D (ignore Z)
+        // 投影到2D(忽略Z)
         Point2D tan0Projected = new Point2D(tan0Scene.getX(), tan0Scene.getY());
         Point2D tan1Projected = new Point2D(tan1Scene.getX(), tan1Scene.getY());
         if (tan0Projected.magnitude() < 1e-6 || tan1Projected.magnitude() < 1e-6) {
@@ -161,7 +219,7 @@ public class FaceDragHandler {
         Point2D tan0Screen = tan0Projected.normalize();
         Point2D tan1Screen = tan1Projected.normalize();
 
-        // Compare drag direction with projected axes
+        // 比较拖拽方向与投影轴的点积
         double dot0 = delta.getX() * tan0Screen.getX() + delta.getY() * tan0Screen.getY();
         double dot1 = delta.getX() * tan1Screen.getX() + delta.getY() * tan1Screen.getY();
 
@@ -181,6 +239,12 @@ public class FaceDragHandler {
         return new Move(face, ccw);
     }
 
+    /**
+     * 将轴索引转换为单位方向向量.
+     *
+     * @param axis 轴索引(0=X, 1=Y, 2=Z)
+     * @return 对应的单位方向向量
+     */
     private Point3D axisToVector(int axis) {
         return switch (axis) {
             case 0 -> new Point3D(1, 0, 0);
@@ -191,9 +255,15 @@ public class FaceDragHandler {
     }
 
     /**
-     * Adjust CW/CCW based on face orientation.
-     * The positive drag direction maps to CCW when face.value > 0,
-     * and CW when face.value < 0 (standard Rubik's convention).
+     * 根据面的方向调整旋转方向.
+     * <p>
+     * 正方向面(value > 0)时,正向拖拽映射为逆时针;
+     * 负方向面(value < 0)时,正向拖拽映射为顺时针(标准魔方约定).
+     *
+     * @param face         被点击的面
+     * @param rotationAxis 旋转轴
+     * @param positive     拖拽方向是否为正
+     * @return 是否逆时针
      */
     private boolean adjustDirection(Face face, int rotationAxis, boolean positive) {
         if (face.value > 0) {
@@ -203,5 +273,6 @@ public class FaceDragHandler {
         }
     }
 
+    /** 是否正在拖拽. */
     public boolean isDragging() {return dragging;}
 }
