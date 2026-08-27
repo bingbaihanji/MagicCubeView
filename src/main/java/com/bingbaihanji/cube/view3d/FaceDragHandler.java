@@ -1,8 +1,10 @@
 package com.bingbaihanji.cube.view3d;
 
 import com.bingbaihanji.cube.model.CubeModel;
+import com.bingbaihanji.cube.model.Cubie;
 import com.bingbaihanji.cube.model.Face;
 import com.bingbaihanji.cube.model.Move;
+import com.bingbaihanji.matrix.Vector3;
 import javafx.geometry.Point2D;
 import javafx.geometry.Point3D;
 import javafx.scene.Node;
@@ -99,7 +101,8 @@ public class FaceDragHandler {
             return;
         }
 
-        hitFace = (Face) hit.getUserData();
+        Face localFace = (Face) hit.getUserData();
+        hitFace = toWorldFace(cubie3D.getCubie(), localFace);
         if (hitFace == null) {
             return;
         }
@@ -183,6 +186,30 @@ public class FaceDragHandler {
             return cubie3D;
         }
         return null;
+    }
+
+    private Face toWorldFace(Cubie cubie, Face localFace) {
+        if (localFace == null) {
+            return null;
+        }
+
+        double[] normal = localFace.modelNormal();
+        Vector3 localNormal = new Vector3(normal[0], normal[1], normal[2]);
+        Vector3 worldNormal = cubie.orient.applyTo(localNormal);
+        return vectorToFace(worldNormal);
+    }
+
+    private Face vectorToFace(Vector3 normal) {
+        double ax = Math.abs(normal.x);
+        double ay = Math.abs(normal.y);
+        double az = Math.abs(normal.z);
+        if (ax > ay && ax > az) {
+            return normal.x > 0 ? Face.R : Face.L;
+        }
+        if (ay > ax && ay > az) {
+            return normal.y > 0 ? Face.U : Face.D;
+        }
+        return normal.z > 0 ? Face.F : Face.B;
     }
 
     /**

@@ -185,7 +185,8 @@ public class Cube3DView {
         int width = (int) subScene.getWidth();
         int height = (int) subScene.getHeight();
 
-        // 应用 ArcBall 拖拽旋转
+        // QuaternionArcBall already inverts the screen-space rotation angle for
+        // natural dragging, so feed it the drag delta in the established app order.
         worldRotationStrategy.applyDragRotation(
                 width, height, currX, currY, mousePosX, mousePosY, 1.0);
 
@@ -270,8 +271,8 @@ public class Cube3DView {
         Rotate rotate = new Rotate(0, Point3D.ZERO);
         switch (face.axis) {
             case 0 -> rotate.setAxis(Rotate.X_AXIS);
-            case 1 -> rotate.setAxis(Rotate.Y_AXIS);
-            case 2 -> rotate.setAxis(Rotate.Z_AXIS);
+            case 1 -> rotate.setAxis(new Point3D(0, -1, 0));
+            case 2 -> rotate.setAxis(new Point3D(0, 0, -1));
         }
         rotateGroup.getTransforms().setAll(rotate);
 
